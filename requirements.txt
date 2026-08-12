@@ -1,0 +1,22 @@
+# Pinned OLD on purpose. Three of these carry published CVEs so `trivy fs .` reports
+# something real rather than something synthetic, and one of them (Werkzeug) is reachable:
+# run.py starts the app with debug=True, and CVE-2024-34069 is the debugger console.
+#
+#   Werkzeug 3.0.1  CVE-2024-34069  debugger RCE when debug mode is on
+#                   CVE-2024-49767  multipart resource exhaustion
+#   Jinja2   3.1.3  CVE-2024-34064  xmlattr filter injection
+#   requests 2.31.0 CVE-2024-35195  verify=False persists across a Session
+#
+# Everything else is pinned only for reproducibility.
+Flask==3.0.3
+Werkzeug==3.0.1
+Jinja2==3.1.3
+MarkupSafe==2.1.5
+itsdangerous==2.2.0
+click==8.1.7
+blinker==1.8.2
+Flask-SQLAlchemy==3.1.1
+SQLAlchemy==2.0.30
+psycopg2-binary==2.9.9
+requests==2.31.0
+PyYAML==6.0.1

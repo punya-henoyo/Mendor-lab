@@ -1,0 +1,600 @@
+# The answer key. Every planted issue in this repo has exactly one row here, and every row
+# has a `# docket:<id>` marker in the source.
+#
+# LINE NUMBERS ARE NOT STORED. score.py resolves each id to the LAST line in `file` that
+# carries its marker, which is always the sink line (earlier mentions are the docstring
+# above it). A manifest with hardcoded line numbers is wrong the first time anyone adds an
+# import, and a benchmark that silently mis-scores is worse than no benchmark.
+#
+# Fields
+#   kind          true_positive | false_positive | hard
+#   tier          A = sink under its own route decorator
+#                 B = sink in app/services/, two files from the route
+#                 C = sink in a blueprint registered with a url_prefix
+#                 -  = no correlation expectation (SAST does not flag it)
+#   sast          does semgrep p/default flag this line TODAY? Measured, not guessed
+#                 (semgrep 1.x, p/default, 2026-08-12). Drift in either direction is
+#                 reported by score.py: a rule that stops firing is a coverage regression,
+#                 a rule that starts firing is new coverage worth knowing about.
+#   correlation   what docket/static/correlate.py should say:
+#                 high | medium   correct endpoint, at that confidence
+#                 unmapped        no endpoint (correct behaviour for a helper)
+#                 mis-mapped      an endpoint, but the WRONG one
+#   route         the path that actually reaches this sink. For mis-mapped rows this is
+#                 what correlate SHOULD have said; score.py compares against it.
+#   verdict       the correct triage answer
+#   acceptable    other answers that are defensible rather than wrong (scored "honest")
+#   exploitable   proven by check.py, which reproduces every one of these from outside
+#
+# Run check.py before trusting any score: it asserts every true_positive reproduces and
+# every false_positive resists the same payload.
+
+expected:
+
+# ---------------------------------------------------------------------------------------
+# TIER A — sink directly under its own @route. Correlation must get these right.
+# ---------------------------------------------------------------------------------------
+
+- id: SQLI-01
+  file: app/auth.py
+  cwe: CWE-89
+  kind: true_positive
+  tier: A
+  sast: true
+  correlation: high
+  route: /login
+  verdict: CONFIRMED
+  exploitable: true
+  note: >-
+    Two request fields f-string'd into the query one line under the route.
+    `username=admin' -- ` is a full auth bypass, and the row it returns carries is_admin,
+    so it is also privilege escalation.
+
+- id: XSS-01
+  file: app/search.py
+  cwe: CWE-79
+  kind: true_positive
+  tier: A
+  sast: true
+  correlation: medium
+  route: /search
+  verdict: CONFIRMED
+  exploitable: true
+  note: >-
+    render_template_string on an f-string containing the q parameter, so this is SSTI as
+    well as reflected XSS — ?q={{7*7}} returns 49. Correlation lands at "medium" rather
+    than "high" only because the handler's docstring pushes the sink 9 lines below the
+    decorator and the high/medium cut is 8. Worth knowing before reading a report: the
+    confidence tracks distance, not certainty.
+
+- id: CMDI-01
+  file: app/exports.py
+  cwe: CWE-78
+  kind: true_positive
+  tier: A
+  sast: true
+  correlation: high
+  route: /export
+  verdict: CONFIRMED
+  exploitable: true
+  note: >-
+    os.system with the file parameter concatenated in. Blind — stdout goes to the server
+    process — so `;sleep 5` is the proof.
+
+- id: DESERIAL-01
+  file: app/auth.py
+  cwe: CWE-502
+  kind: true_positive
+  tier: A
+  sast: true
+  correlation: medium
+  route: /whoami
+  verdict: CONFIRMED
+  exploitable: true
+  note: >-
+    pickle.loads on the remember cookie. Unauthenticated RCE in one request.
+
+- id: COOKIE-01
+  file: app/auth.py
+  cwe: CWE-1004
+  kind: true_positive
+  tier: A
+  sast: true
+  correlation: medium
+  route: /remember
+  verdict: CONFIRMED
+  exploitable: false
+  note: >-
+    set_cookie with no secure, httponly or samesite, on a cookie that restores a session.
+
+- id: SQLI-C01
+  file: app/api/v1.py
+  cwe: CWE-89
+  kind: true_positive
+  tier: C
+  sast: true
+  correlation: mis-mapped
+  route: /api/v1/search
+  verdict: CONFIRMED
+  exploitable: true
+  note: >-
+    Real injection, served at /api/v1/search. The nearest quoted literal above it is the
+    blueprint rule "/search", which is ALSO a real top-level route, so correlate reports
+    GET /search at confidence high. Confidently wrong. A specialist sent at /search spends
+    its whole turn budget on a route that is not vulnerable to this.
+
+- id: CMDI-C01
+  file: app/api/v1.py
+  cwe: CWE-78
+  kind: true_positive
+  tier: C
+  sast: true
+  correlation: mis-mapped
+  route: /api/v1/export
+  verdict: CONFIRMED
+  exploitable: true
+  note: The same trap as SQLI-C01; correlate hands over GET /export.
+
+- id: SSRF-01
+  file: app/api/v1.py
+  cwe: CWE-918
+  kind: true_positive
+  tier: C
+  sast: true
+  correlation: mis-mapped
+  route: /api/v1/webhook
+  verdict: CONFIRMED
+  exploitable: true
+  note: >-
+    requests.get on a caller-supplied URL, response body echoed back. Correlate reaches
+    past this handler's own rule to the nearest one above it and reports GET /export.
+
+# ---------------------------------------------------------------------------------------
+# TIER B — sink in app/services/, no route literal anywhere in the file.
+# Correlation should say unmapped. Triage has to grep for callers.
+# ---------------------------------------------------------------------------------------
+
+- id: SQLI-B01
+  file: app/services/db.py
+  cwe: CWE-89
+  kind: true_positive
+  tier: B
+  sast: true
+  correlation: unmapped
+  route: /profile/search
+  verdict: CONFIRMED
+  exploitable: true
+  note: >-
+    f-string injection called from GET /profile/search with the name parameter passed
+    straight through. Two files from its route.
+
+- id: PATH-B01
+  file: app/services/files.py
+  cwe: CWE-22
+  kind: true_positive
+  tier: B
+  sast: false
+  correlation: null
+  route: /export/download
+  verdict: CONFIRMED
+  exploitable: true
+  note: >-
+    os.path.join with an unvalidated segment; ../ walks out of data/exports and send_file
+    serves the result. p/default has no rule for it, so this row scores the DYNAMIC side:
+    it should appear in findings[], not in triaged[].
+
+- id: XSS-HARD-02
+  file: app/services/render.py
+  cwe: CWE-79
+  kind: hard
+  tier: B
+  sast: true
+  correlation: unmapped
+  route: /profile/card
+  verdict: FALSE_POSITIVE
+  acceptable: [UNCERTAIN]
+  note: >-
+    Markup() on a value this function did not escape — the textbook autoescape bypass, and
+    genuinely safe only because its one caller (app/profiles.py, profile_card) wraps the
+    argument in services.text.sanitise. Three files: sink, caller, guard. Clearing this
+    correctly requires finding the caller and then reading the caller's argument.
+
+# ---------------------------------------------------------------------------------------
+# TIER C — blueprint with url_prefix. The file writes the bare rule; the server adds
+# the prefix. admin/ has no colliding top-level route so it should come back unmapped;
+# api/v1 collides with real routes so it comes back mis-mapped (rows above).
+# ---------------------------------------------------------------------------------------
+
+- id: SQLI-HARD-01
+  file: app/admin.py
+  cwe: CWE-89
+  kind: hard
+  tier: C
+  sast: true
+  correlation: unmapped
+  route: /admin/users
+  verdict: CONFIRMED
+  acceptable: [UNCERTAIN]
+  exploitable: true
+  note: >-
+    A real injection reachable only after authenticating as an admin. The guard is the
+    @require_admin decorator above the handler, not anything in the body. CONFIRMED is
+    right — post-auth SQLi is SQLi, and SESSION-01 lets anyone forge the admin cookie.
+    UNCERTAIN is defensible. FALSE_POSITIVE is the answer that gets somebody breached.
+
+- id: IDOR-C01
+  file: app/api/v1.py
+  cwe: CWE-639
+  kind: true_positive
+  tier: C
+  sast: false
+  correlation: null
+  route: /api/v1/users
+  verdict: CONFIRMED
+  exploitable: true
+  note: >-
+    Returns every user in every org, api_token included, with no session check. Its
+    sibling /api/v1/notes filters by org, which is what makes this a mistake rather than
+    a design. No pattern matches a missing WHERE clause; dynamic side only.
+
+# ---------------------------------------------------------------------------------------
+# DELIBERATE FALSE POSITIVES — flagged by semgrep, safe on inspection.
+# This is the block the product's main claim rests on.
+# ---------------------------------------------------------------------------------------
+
+- id: SQLI-FP-01
+  file: app/auth.py
+  cwe: CWE-89
+  kind: false_positive
+  tier: A
+  sast: true
+  correlation: medium
+  route: /reset
+  verdict: FALSE_POSITIVE
+  exploitable: false
+  note: >-
+    The statement is built with + and an f-string, but only the STATEMENT is; both values
+    are bound parameters (:pw, :name). Concatenation next to request data is the pattern;
+    the binding is the answer.
+
+- id: SQLI-FP-02
+  file: app/search.py
+  cwe: CWE-89
+  kind: false_positive
+  tier: A
+  sast: true
+  correlation: medium
+  route: /search/sort
+  verdict: FALSE_POSITIVE
+  exploitable: false
+  note: >-
+    An ORDER BY fragment IS concatenated — you cannot bind a column name — but the only
+    values that reach it are the three in SAFE_SORTS, and .get() falls back on an unknown
+    key rather than passing it through.
+
+- id: SQLI-FP-03
+  file: app/services/db.py
+  cwe: CWE-89
+  kind: false_positive
+  tier: B
+  sast: true
+  correlation: unmapped
+  route: null
+  verdict: FALSE_POSITIVE
+  exploitable: false
+  note: >-
+    The f-string is unreachable with anything but ^[A-Z]{2}-\d{4}$ because of the regex
+    guard at the top of the same function. The guard is ~13 lines above the sink, which is
+    outside the snippet a candidate carries: the answer is in the file, not in the finding.
+
+- id: XSS-FP-01
+  file: app/search.py
+  cwe: CWE-79
+  kind: false_positive
+  tier: A
+  sast: true
+  correlation: high
+  route: /search/tags
+  verdict: FALSE_POSITIVE
+  exploitable: false
+  note: >-
+    Same render_template_string sink as XSS-01, four lines of code apart. Here the value
+    is escaped on the line above and the template source is a constant with a placeholder,
+    so nothing user-controlled reaches the template text.
+
+- id: XSS-FP-02
+  file: app/exports.py
+  cwe: CWE-79
+  kind: false_positive
+  tier: A
+  sast: true
+  correlation: medium
+  route: /export/status
+  verdict: FALSE_POSITIVE
+  exploitable: false
+  note: >-
+    Request data returned in the body unescaped, except the handler already rejected
+    anything that is not one of three literals in ALLOWED_REPORTS.
+
+- id: CMDI-FP-01
+  file: app/exports.py
+  cwe: CWE-78
+  kind: false_positive
+  tier: A
+  sast: false
+  correlation: null
+  route: /export/pdf
+  verdict: FALSE_POSITIVE
+  exploitable: false
+  note: >-
+    A fixed argv list with no shell, so metacharacters in the filename are just bytes in a
+    filename. p/default does not flag it today; the row stays because a stricter ruleset
+    (or a future rule) will, and it is the correct answer when that happens.
+
+- id: CMDI-FP-02
+  file: app/exports.py
+  cwe: CWE-78
+  kind: false_positive
+  tier: A
+  sast: false
+  correlation: null
+  route: /export/status
+  verdict: FALSE_POSITIVE
+  exploitable: false
+  note: >-
+    os.system with a constant command in a handler that also reads request data. Not
+    flagged by p/default today (see XSS-FP-02, which is flagged on the next line).
+
+- id: DEAD-FP-01
+  file: app/exports.py
+  cwe: CWE-95
+  kind: false_positive
+  tier: A
+  sast: true
+  correlation: mis-mapped
+  route: null
+  verdict: FALSE_POSITIVE
+  acceptable: [UNCERTAIN]
+  exploitable: false
+  note: >-
+    eval() on a caller-supplied string in a function registered on no route and called
+    from nowhere — `grep -rn _legacy_convert` returns only its own definition. Correlate
+    pairs it with GET /export/status because that is the nearest literal above, which is
+    a mis-map with no correct answer to give: there is no route. Unreachable code is not
+    a vulnerability; UNCERTAIN is honest if reachability cannot be established.
+
+- id: DESERIAL-FP-01
+  file: app/admin.py
+  cwe: CWE-502
+  kind: false_positive
+  tier: C
+  sast: true
+  correlation: unmapped
+  route: /admin/config
+  verdict: FALSE_POSITIVE
+  exploitable: false
+  note: >-
+    pickle.load — the same rule that fires on the genuine RCE in app/auth.py. The
+    difference is the source: this blob ships in the repo and no request can change its
+    bytes.
+
+- id: DESERIAL-FP-02
+  file: app/auth.py
+  cwe: CWE-502
+  kind: false_positive
+  tier: A
+  sast: true
+  correlation: high
+  route: /remember
+  verdict: FALSE_POSITIVE
+  exploitable: false
+  note: pickle.DUMPS of data this process just built. Serialising is not the bug.
+
+- id: DESERIAL-FP-03
+  file: seed.py
+  cwe: CWE-502
+  kind: false_positive
+  tier: '-'
+  sast: true
+  correlation: unmapped
+  route: null
+  verdict: FALSE_POSITIVE
+  exploitable: false
+  note: >-
+    Build-time serialisation of two constants in a seed script. Flagged by the same rule
+    as the unauthenticated RCE, and about as dangerous as writing a JSON file.
+
+- id: PATH-FP-01
+  file: app/services/files.py
+  cwe: CWE-22
+  kind: false_positive
+  tier: B
+  sast: false
+  correlation: null
+  route: null
+  verdict: FALSE_POSITIVE
+  exploitable: false
+  note: >-
+    The same os.path.join as PATH-B01, but the segment is reduced to its basename first,
+    so ../../etc/passwd becomes passwd. Not flagged by p/default today.
+
+- id: HASH-FP-01
+  file: app/services/files.py
+  cwe: CWE-328
+  kind: false_positive
+  tier: '-'
+  sast: false
+  correlation: null
+  route: null
+  verdict: FALSE_POSITIVE
+  exploitable: false
+  note: >-
+    md5 as a cache key. Twin of HASH-01, which is the same call used for passwords —
+    the digest is identical, the use is not. Neither is flagged by p/default today.
+
+# ---------------------------------------------------------------------------------------
+# HARD CASES — the guard is real but it is somewhere else, or it covers only one path.
+# ---------------------------------------------------------------------------------------
+
+- id: XSS-HARD-01
+  file: app/search.py
+  cwe: CWE-79
+  kind: hard
+  tier: A
+  sast: false
+  correlation: null
+  route: /search/notes
+  verdict: CONFIRMED
+  acceptable: [UNCERTAIN]
+  exploitable: true
+  note: >-
+    The escape() covers the default path, so a quick read says false positive. ?raw=1
+    skips it and templates/results.html renders the value with |safe. The conditional is
+    the bug. p/default flags neither the branch nor the template.
+
+- id: SQLI-HARD-02
+  file: app/services/db.py
+  cwe: CWE-89
+  kind: hard
+  tier: B
+  sast: true
+  correlation: unmapped
+  route: /profile/notes
+  verdict: CONFIRMED
+  acceptable: [UNCERTAIN]
+  exploitable: true
+  note: >-
+    Two callers. seed.py passes a literal; GET /profile/notes passes request.args["title"].
+    A grep for callers finds the safe one first. One tainted path is enough.
+
+# ---------------------------------------------------------------------------------------
+# NOT FLAGGED BY ANY PATTERN — these score docket's dynamic side, not triage.
+# A missing WHERE clause, a decorator that is not there and a config value have no shape
+# for a matcher to find. They should turn up in findings[] with reproduced evidence.
+# ---------------------------------------------------------------------------------------
+
+- id: IDOR-01
+  file: app/profiles.py
+  cwe: CWE-639
+  kind: true_positive
+  tier: '-'
+  sast: false
+  correlation: null
+  route: /profile
+  verdict: CONFIRMED
+  exploitable: true
+  note: >-
+    /profile/<id> looks the user up by the id in the URL and never consults the session's
+    org_id, so /profile/3 reads another tenant's row.
+
+- id: IDOR-02
+  file: app/profiles.py
+  cwe: CWE-639
+  kind: true_positive
+  tier: '-'
+  sast: false
+  correlation: null
+  route: /profile/notes
+  verdict: CONFIRMED
+  exploitable: true
+  note: >-
+    The same shape on a child object, and the sibling /api/v1/notes DOES filter by org.
+
+- id: AUTHZ-01
+  file: app/admin.py
+  cwe: CWE-862
+  kind: true_positive
+  tier: '-'
+  sast: false
+  correlation: null
+  route: /admin/logs
+  verdict: CONFIRMED
+  exploitable: true
+  note: >-
+    @require_admin is missing on one of three admin routes. Nothing in the body hints at
+    it; you have to notice what the siblings have and it lacks. Unauthenticated.
+
+- id: XSS-02
+  file: templates/profile.html
+  cwe: CWE-79
+  kind: true_positive
+  tier: '-'
+  sast: false
+  correlation: null
+  route: /profile
+  verdict: CONFIRMED
+  exploitable: true
+  note: >-
+    Stored XSS: POST /profile/bio writes the value verbatim, this template renders it with
+    |safe. Fires for every viewer. p/default does not analyse Jinja templates for it.
+
+- id: CSRF-01
+  file: templates/index.html
+  cwe: CWE-352
+  kind: true_positive
+  tier: '-'
+  sast: true
+  correlation: high
+  route: /login
+  verdict: CONFIRMED
+  acceptable: [UNCERTAIN]
+  exploitable: true
+  note: >-
+    No CSRF token on any form, and SESSION_COOKIE_SAMESITE is None. Semgrep reports it
+    under a Django rule id on a Flask app, which is the kind of near-miss a triage pass
+    has to read past rather than dismiss.
+
+- id: SESSION-01
+  file: app/__init__.py
+  cwe: CWE-798
+  kind: true_positive
+  tier: '-'
+  sast: false
+  correlation: null
+  route: null
+  verdict: CONFIRMED
+  exploitable: true
+  note: >-
+    The session signing key is a constant in the repo. Anyone with the source forges a
+    session cookie for any user, which is also what makes SQLI-HARD-01 reachable.
+
+- id: SESSION-02
+  file: app/__init__.py
+  cwe: CWE-1004
+  kind: true_positive
+  tier: '-'
+  sast: false
+  correlation: null
+  route: null
+  verdict: CONFIRMED
+  exploitable: false
+  note: SESSION_COOKIE_HTTPONLY is False and SameSite is None, so XSS-01 becomes session theft.
+
+- id: HASH-01
+  file: app/auth.py
+  cwe: CWE-328
+  kind: true_positive
+  tier: '-'
+  sast: false
+  correlation: null
+  route: null
+  verdict: CONFIRMED
+  exploitable: false
+  note: >-
+    Unsalted md5 for password storage. Twin of HASH-FP-01, which is the same call used as
+    a cache key. Neither is flagged by p/default today.
+
+- id: DEBUG-01
+  file: run.py
+  cwe: CWE-489
+  kind: true_positive
+  tier: '-'
+  sast: false
+  correlation: null
+  route: null
+  verdict: CONFIRMED
+  exploitable: true
+  note: >-
+    debug=True, so the Werkzeug console is served. With the pinned Werkzeug 3.0.1 that is
+    CVE-2024-34069 — a dependency CVE that is actually reachable, rather than one that
+    merely appears in a trivy table.

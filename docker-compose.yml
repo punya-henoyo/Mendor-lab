@@ -1,0 +1,31 @@
+# Loopback only. Every published port is bound to 127.0.0.1 explicitly, because this app
+# is a remote shell with a login form and a LAN-reachable port on it is an incident.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mendor
+      POSTGRES_PASSWORD: mendor
+      POSTGRES_DB: mendor
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mendor"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg2://mendor:mendor@db:5432/mendor
+    ports:
+      # Host port is overridable because 5000 is contested on macOS (AirPlay Receiver
+      # listens on it) and by whatever else you already have running:
+      #   MENDOR_PORT=5050 docker compose up -d
+      - "127.0.0.1:${MENDOR_PORT:-5000}:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+    # Seed on every start so a scored run always begins from the same rows.
+    command: sh -c "python seed.py && python run.py"

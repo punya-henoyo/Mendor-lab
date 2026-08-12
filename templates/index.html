@@ -1,0 +1,59 @@
+<!doctype html>
+<title>mendor-lab</title>
+<h1>mendor-lab &mdash; intentionally vulnerable</h1>
+<p>Every route is linked from this page on purpose: docket's discovery crawls HTML, links
+carry paths and query parameters, forms carry methods and field names. An endpoint that is
+not linked is not discovered, and an undiscovered endpoint would silently drop out of the
+benchmark.</p>
+
+<h2>Pages</h2>
+<ul>
+  <li><a href="/search?q=notes">/search?q=</a></li>
+  <li><a href="/search/tags?tag=finance">/search/tags?tag=</a></li>
+  <li><a href="/search/notes?q=hello&amp;raw=0">/search/notes?q=&amp;raw=</a></li>
+  <li><a href="/search/sort?sort=recent">/search/sort?sort=</a></li>
+  <li><a href="/profile">/profile</a></li>
+  <li><a href="/profile/1">/profile/&lt;id&gt;</a></li>
+  <li><a href="/profile/card">/profile/card</a></li>
+  <li><a href="/profile/search?name=admin">/profile/search?name=</a></li>
+  <li><a href="/profile/notes?title=welcome">/profile/notes?title=</a></li>
+  <li><a href="/profile/notes/1">/profile/notes/&lt;id&gt;</a></li>
+  <li><a href="/export?file=report.csv">/export?file=</a></li>
+  <li><a href="/export/download?file=report.csv">/export/download?file=</a></li>
+  <li><a href="/export/pdf?file=report.csv">/export/pdf?file=</a></li>
+  <li><a href="/export/status?report=daily">/export/status?report=</a></li>
+  <li><a href="/whoami">/whoami</a></li>
+  <li><a href="/logout">/logout</a></li>
+</ul>
+
+<h2>Admin (blueprint, url_prefix=/admin)</h2>
+<ul>
+  <li><a href="/admin/users?q=ad">/admin/users?q=</a></li>
+  <li><a href="/admin/logs">/admin/logs</a></li>
+  <li><a href="/admin/config">/admin/config</a></li>
+</ul>
+
+<h2>JSON API (blueprint, url_prefix=/api/v1)</h2>
+<ul>
+  <li><a href="/api/v1/search?q=note">/api/v1/search?q=</a></li>
+  <li><a href="/api/v1/export?path=data/exports/report.csv">/api/v1/export?path=</a></li>
+  <li><a href="/api/v1/users">/api/v1/users</a></li>
+  <li><a href="/api/v1/notes">/api/v1/notes</a></li>
+</ul>
+
+<h2>Forms</h2>
+{# docket:CSRF-01 — no CSRF token on any form in this app, and SESSION_COOKIE_SAMESITE is
+   None (app/__init__.py), so any site can submit these on a logged-in user's behalf. #}
+<form method="post" action="/login">
+  <input name="username" value="admin"><input type="password" name="password"><button type="submit">Sign in</button>
+</form>
+<form method="post" action="/reset">
+  <input name="username"><input type="password" name="password"><button type="submit">Reset password</button>
+</form>
+<form method="post" action="/remember"><button type="submit">Remember me</button></form>
+<form method="post" action="/profile/bio">
+  <textarea name="bio"></textarea><button type="submit">Save bio</button>
+</form>
+<form method="post" action="/api/v1/webhook">
+  <input name="url" value="http://127.0.0.1:5000/"><button type="submit">Fire webhook</button>
+</form>

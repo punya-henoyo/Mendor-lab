@@ -1,0 +1,7 @@
+# docket runs semgrep with --no-git-ignore, which turns OFF .gitignore but leaves this
+# file honoured. Without it a local .venv puts thousands of site-packages candidates in
+# front of the 22 planted ones and the scored run measures nothing.
+.venv/
+__pycache__/
+data/
+*.db
