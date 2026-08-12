@@ -1,8 +1,8 @@
 <!doctype html>
 <title>profile</title>
 <h1>{{ user.username if user else 'unknown' }}</h1>
-{# docket:XSS-02 — stored XSS. The bio is written verbatim by POST /profile/bio and
+<!-- docket:XSS-02 — stored XSS. The bio is written verbatim by POST /profile/bio and
    rendered here with |safe, which switches Jinja's autoescape off for this value. The
-   payload is stored in Postgres and fires for every viewer, not just the submitter. #}
+   payload is stored in Postgres and fires for every viewer, not just the submitter. -->
 <div class="bio">{{ (user.bio if user else '')|safe }}</div>
 <p><a href="/profile/card">card view</a> &middot; <a href="/">home</a></p>

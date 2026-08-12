@@ -526,7 +526,10 @@ expected:
   exploitable: true
   note: >-
     Stored XSS: POST /profile/bio writes the value verbatim, this template renders it with
-    |safe. Fires for every viewer. p/default does not analyse Jinja templates for it.
+    |safe. Fires for every viewer. p/default parses the template but has no rule for a
+    |safe filter, so nothing fires. Note templates/results.html (XSS-HARD-01's sink) is
+    not parsed at all: semgrep's HTML parser rejects Jinja control flow ({% if %}), which
+    is a real coverage hole and one reason both XSS rows are sast: false.
 
 - id: CSRF-01
   file: templates/index.html

@@ -1,6 +1,6 @@
 <!doctype html>
 <title>results</title>
-{# The raw branch is XSS-HARD-01's sink: app/search.py escapes `query` unless ?raw=1, so
-   this |safe is harmless on the default path and exploitable on the other one. #}
+<!-- The raw branch is XSS-HARD-01's sink: app/search.py escapes `query` unless ?raw=1, so
+   this |safe is harmless on the default path and exploitable on the other one. -->
 {% if raw %}<h1>Results for {{ query|safe }}</h1>{% else %}<h1>Results for {{ query }}</h1>{% endif %}
 <p><a href="/">home</a></p>

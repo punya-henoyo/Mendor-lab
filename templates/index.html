@@ -42,8 +42,8 @@ benchmark.</p>
 </ul>
 
 <h2>Forms</h2>
-{# docket:CSRF-01 — no CSRF token on any form in this app, and SESSION_COOKIE_SAMESITE is
-   None (app/__init__.py), so any site can submit these on a logged-in user's behalf. #}
+<!-- docket:CSRF-01 — no CSRF token on any form in this app, and SESSION_COOKIE_SAMESITE is
+   None (app/__init__.py), so any site can submit these on a logged-in user's behalf. -->
 <form method="post" action="/login">
   <input name="username" value="admin"><input type="password" name="password"><button type="submit">Sign in</button>
 </form>

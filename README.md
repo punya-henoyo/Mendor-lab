@@ -75,7 +75,7 @@ The right outcome is not that correlation gets it right. It is that **triage not
 says so, which `score.py` scores as a separate line by looking for the real path in the
 triage reasoning.
 
-### One thing this found already
+### Two things this found already
 
 Correlate strips `#` and `//` comments before matching, but not docstrings. Writing
 `"/admin/users"` in a module docstring — as documentation, in prose — created a real
@@ -83,6 +83,13 @@ pairing and mapped an admin sink to the right endpoint by accident. Every route 
 this repo's prose is therefore written bare, without quotes or backticks. If you add
 documentation here, do the same, or you will hand correlate an answer the code never gave
 it. (Worth fixing on the docket side: `_comment_starts_at` could skip docstring lines.)
+
+Second: annotate templates with HTML comments, never Jinja `{# #}` ones. Semgrep parses
+`.html` with an HTML parser, and a Jinja comment makes the whole file unparseable — the
+first connect-flow scan reported all three templates as "could not be analysed", a
+coverage hole created by this repo's own annotation. `templates/results.html` is still
+unparseable, but for an honest reason: semgrep's HTML parser rejects `{% if %}` control
+flow. That is why the two XSS template rows are `sast: false`.
 
 ## What is planted
 
