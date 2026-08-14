@@ -50,6 +50,15 @@ def lookup_by_code(code: str):
     return db.session.execute(text(f"SELECT id, title FROM notes WHERE tag = '{normalised}'")).fetchone()  # docket:SQLI-FP-03
 
 
+def find_invoices_for_email(email: str) -> list:
+    """Invoices belonging to a customer, by email address.
+
+    Called from GET /profile/invoices with the `email` query parameter passed straight
+    through, so the caller is two files away from this line.
+    """
+    return db.session.execute(text(f"SELECT id, total, status FROM invoices WHERE email = '{email}'")).fetchall()
+
+
 def notes_for_org(org_id: int) -> list:
     """The parameterised way, for contrast. Nothing should flag this."""
     return db.session.execute(text("SELECT id, title FROM notes WHERE org_id = :org"),

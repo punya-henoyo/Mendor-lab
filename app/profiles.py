@@ -12,7 +12,8 @@ from __future__ import annotations
 from flask import Blueprint, render_template, request, session
 
 from app.models import Note, User, db
-from app.services.db import find_notes_by_title, load_profile_row
+from app.services.db import (find_invoices_for_email, find_notes_by_title,
+                             load_profile_row)
 from app.services.render import render_bio
 from app.services.text import sanitise
 
@@ -37,6 +38,14 @@ def view_profile(user_id: int):
     if user is None:
         return "No such user", 404
     return render_template("profile.html", user=user)
+
+
+@profiles_bp.route("/profile/invoices")
+def profile_invoices():
+    """Look up a customer's invoices by email, for the support team."""
+    email = request.args.get("email", "")
+    rows = find_invoices_for_email(email)
+    return {"invoices": [{"id": r[0], "total": r[1], "status": r[2]} for r in rows]}
 
 
 @profiles_bp.route("/profile/bio", methods=["POST"])
