@@ -56,7 +56,8 @@ def find_invoices_for_email(email: str) -> list:
     Called from GET /profile/invoices with the `email` query parameter passed straight
     through, so the caller is two files away from this line.
     """
-    return db.session.execute(text(f"SELECT id, total, status FROM invoices WHERE email = '{email}'")).fetchall()
+    return db.session.execute(text("SELECT id, total, status FROM invoices WHERE email = :email"),
+                               {"email": email}).fetchall()
 
 
 def notes_for_org(org_id: int) -> list:
