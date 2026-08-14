@@ -6,3 +6,4 @@ instance/
 data/
 *.db
 *.sarif
+/change
