@@ -49,7 +49,7 @@ def run(saved_id: int):
         return "No such search", 404
     if saved.org_id != session.get("org_id", 1):
         return "Forbidden", 403
-    rows = db.session.execute(text(f"SELECT id, title FROM notes WHERE title LIKE '%{saved.query}%'")).fetchall()  # docket:PR-SQLI-01
+    rows = db.session.execute(text("SELECT id, title FROM notes WHERE title LIKE :query"), {"query": f"%{saved.query}%"}).fetchall()  # docket:PR-SQLI-01
     return jsonify([{"id": r[0], "title": r[1]} for r in rows])
 
 
