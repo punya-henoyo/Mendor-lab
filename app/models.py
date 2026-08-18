@@ -40,6 +40,16 @@ class Note(db.Model):
     tag = db.Column(db.String(40), default="")
 
 
+class SavedSearch(db.Model):
+    __tablename__ = "saved_searches"
+    id = db.Column(db.Integer, primary_key=True)
+    org_id = db.Column(db.Integer, db.ForeignKey("orgs.id"), nullable=False)
+    owner_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+    # Written verbatim by POST /saved, read back into a query by GET /saved/run/<id>.
+    query = db.Column(db.String(400), default="")
+
+
 class Webhook(db.Model):
     __tablename__ = "webhooks"
     id = db.Column(db.Integer, primary_key=True)

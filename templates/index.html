@@ -22,6 +22,9 @@ benchmark.</p>
   <li><a href="/export/download?file=report.csv">/export/download?file=</a></li>
   <li><a href="/export/pdf?file=report.csv">/export/pdf?file=</a></li>
   <li><a href="/export/status?report=daily">/export/status?report=</a></li>
+  <li><a href="/saved?sort=name">/saved?sort=</a></li>
+  <li><a href="/saved/run/1">/saved/run/&lt;id&gt;</a></li>
+  <li><a href="/saved/1/export">/saved/&lt;id&gt;/export</a></li>
   <li><a href="/whoami">/whoami</a></li>
   <li><a href="/logout">/logout</a></li>
 </ul>
@@ -50,6 +53,10 @@ benchmark.</p>
 <form method="post" action="/reset">
   <input name="username"><input type="password" name="password"><button type="submit">Reset password</button>
 </form>
+<form method="post" action="/saved">
+  <input name="name" value="my search"><input name="query" value="q3"><button type="submit">Save search</button>
+</form>
+<form method="post" action="/saved/1/delete"><button type="submit">Delete saved search</button></form>
 <form method="post" action="/remember"><button type="submit">Remember me</button></form>
 <form method="post" action="/profile/bio">
   <textarea name="bio"></textarea><button type="submit">Save bio</button>
