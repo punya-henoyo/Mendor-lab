@@ -68,3 +68,16 @@ def _legacy_convert(spec: str) -> object:
     _legacy_convert` returns exactly this definition. Unreachable code is not a
     vulnerability, and a triage pass that cannot establish reachability will say so."""
     return eval(spec)  # docket:DEAD-FP-01
+
+
+@exports_bp.route("/exports/backup")
+def backup_export():
+    """Create a named backup archive of the exports directory, for support."""
+    name = request.args.get("name", "latest")
+
+    # V8 — COMMAND INJECTION: the archive name is passed straight to a shell.
+    import subprocess
+    output = subprocess.check_output(
+        "tar czf /tmp/backup-" + name + ".tgz exports/", shell=True, text=True
+    )
+    return {"archived": True, "log": output}
