@@ -10,5 +10,5 @@ ops_bp = Blueprint("ops", __name__)
 def ping():
     host = request.args.get("host", "")
     # V-B — COMMAND INJECTION: host passed to a shell.
-    out = subprocess.check_output("ping -c 1 " + host, shell=True, text=True)
+    out = subprocess.check_output(["ping", "-c", "1", host], text=True)
     return {"output": out}

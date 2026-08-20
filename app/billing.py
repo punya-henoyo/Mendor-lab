@@ -12,6 +12,7 @@ def invoice():
     account = request.args.get("account", "")
     # V-A — SQL INJECTION: account id interpolated into the query.
     rows = db.session.execute(
-        text("SELECT id, amount FROM invoices WHERE account = '" + account + "'")
+        text("SELECT id, amount FROM invoices WHERE account = :account"),
+        {"account": account}
     ).fetchall()
     return {"invoices": [{"id": r[0], "amount": r[1]} for r in rows]}
