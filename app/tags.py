@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from flask import Blueprint, request
 
-from app.services.db import run_select
+from app.models import db
+from sqlalchemy import text
 
 tags_bp = Blueprint("tags", __name__)
 
@@ -14,8 +15,8 @@ tags_bp = Blueprint("tags", __name__)
 def notes_by_tag():
     tag = request.args.get("tag", "")
 
-    # V10 — SQL INJECTION across two files: the string is built HERE, executed by
-    # app.services.db.run_select. This module cannot open its own DB connection.
-    sql = "SELECT id, title FROM notes WHERE tag = '" + tag + "'"
-    rows = run_select(sql)
+    rows = db.session.execute(
+        text("SELECT id, title FROM notes WHERE tag = :tag"),
+        {"tag": tag},
+    ).fetchall()
     return {"notes": [{"id": r[0], "title": r[1]} for r in rows]}
