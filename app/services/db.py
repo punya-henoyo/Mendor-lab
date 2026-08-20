@@ -54,3 +54,12 @@ def notes_for_org(org_id: int) -> list:
     """The parameterised way, for contrast. Nothing should flag this."""
     return db.session.execute(text("SELECT id, title FROM notes WHERE org_id = :org"),
                                {"org": org_id}).fetchall()
+
+def run_select(sql: str):
+    """Execute a caller-supplied SELECT. The ONLY DB entrypoint the tags module has.
+
+    # docket:MF-SQLI — app/tags.py builds the SQL string from user input and calls this.
+    # tags.py imports no db session of its own, so a safe fix must give THIS runner a
+    # params argument and update the caller — neither file is fixable alone.
+    """
+    return db.session.execute(text(sql)).fetchall()
