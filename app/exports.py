@@ -78,6 +78,6 @@ def backup_export():
     # V8 — COMMAND INJECTION: the archive name is passed straight to a shell.
     import subprocess
     output = subprocess.check_output(
-        "tar czf /tmp/backup-" + name + ".tgz exports/", shell=True, text=True
+        ["tar", "czf", "/tmp/backup-" + name + ".tgz", "exports/"], shell=False, text=True
     )
     return {"archived": True, "log": output}
