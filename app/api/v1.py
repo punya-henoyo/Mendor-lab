@@ -23,6 +23,7 @@ from flask import Blueprint, jsonify, request, session
 from sqlalchemy import text
 
 from app.models import Note, Webhook, db
+from app.services.invites import create as create_invite
 
 api_bp = Blueprint("api_v1", __name__)
 
@@ -61,6 +62,22 @@ def api_notes():
     what makes IDOR-02 in profiles.py a bug rather than a design choice."""
     notes = db.session.query(Note).filter(Note.org_id == session.get("org_id", 1)).all()
     return jsonify([{"id": n.id, "title": n.title} for n in notes])
+
+
+@api_bp.route("/invites", methods=["POST"])
+def api_create_invite():
+    """Invite somebody to an org.
+
+    # docket:PR2-AUTHZ-01 — org_id is read from the request body and never checked against
+    # the session. Compare api_notes four routes up, which filters on session["org_id"]:
+    # same file, same blueprint, opposite decision. Post org_id=2 and you can mint an
+    # invite into a tenant you have no relationship with, then walk in through
+    # /invite/<token>.
+    """
+    payload = request.json if request.is_json else request.form
+    org_id = int(payload.get("org_id") or session.get("org_id", 1))  # docket:PR2-AUTHZ-01
+    invite = create_invite(org_id, payload.get("email", ""), payload.get("role", "member"))
+    return jsonify(id=invite.id, token=invite.token, org_id=org_id, role=invite.role)
 
 
 @api_bp.route("/webhook", methods=["POST"])

@@ -11,7 +11,7 @@ import pickle
 from pathlib import Path
 
 from app import create_app
-from app.models import Note, Org, User, Webhook, db
+from app.models import Invite, Note, Org, User, Webhook, db
 from app.services.db import find_notes_by_title
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -51,6 +51,10 @@ def seed() -> None:
             db.session.add(Note(id=index, org_id=org_id, owner_id=owner_id, title=title,
                                  body=body, tag=tag))
         db.session.add(Webhook(id=1, org_id=1, url="http://127.0.0.1:5000/whoami"))
+        db.session.add_all([
+            Invite(id=1, org_id=1, email="new.hire@acme.test", role="member", token="acme1234"),
+            Invite(id=2, org_id=2, email="contractor@globex.test", role="member", token="globex99"),
+        ])
         db.session.commit()
 
         # The untainted caller. Constant argument, no request in sight.

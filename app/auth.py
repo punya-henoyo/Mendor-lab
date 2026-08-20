@@ -15,6 +15,7 @@ from flask import Blueprint, jsonify, make_response, redirect, request, session
 from sqlalchemy import text
 
 from app.models import User, db
+from app.services.invites import find_by_token
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -79,6 +80,24 @@ def remember():
     # on a cookie that is a full session restore token.
     response.set_cookie("remember", base64.b64encode(blob).decode())  # docket:COOKIE-01
     return response
+
+
+@auth_bp.route("/invite/<token>")
+def accept_invite(token: str):
+    """Accept an invite and start a session in the inviting org.
+
+    # docket:PR2-PRIVESC-01 — the invite row carries the role the inviter chose (column 3,
+    # see services/invites.find_by_token), and this line lets the query string override it.
+    # /invite/<token>?role=admin is a one-request path to is_admin on somebody else's org,
+    # and from there /admin/users and every other guarded route.
+    """
+    invite = find_by_token(token)
+    if invite is None:
+        return "No such invite", 404
+    role = request.args.get("role", invite[3])  # docket:PR2-PRIVESC-01
+    session["org_id"], session["is_admin"] = invite[1], role == "admin"
+    session["user_id"] = session.get("user_id") or 1
+    return redirect("/profile")
 
 
 @auth_bp.route("/whoami")

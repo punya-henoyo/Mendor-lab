@@ -40,6 +40,18 @@ class Note(db.Model):
     tag = db.Column(db.String(40), default="")
 
 
+class Invite(db.Model):
+    __tablename__ = "invites"
+    id = db.Column(db.Integer, primary_key=True)
+    org_id = db.Column(db.Integer, db.ForeignKey("orgs.id"), nullable=False)
+    email = db.Column(db.String(200), nullable=False)
+    # "member" or "admin". Whoever created the invite decided this; the accept route is
+    # supposed to honour it rather than take a role off the URL.
+    role = db.Column(db.String(20), default="member")
+    token = db.Column(db.String(64), unique=True, nullable=False)
+    accepted = db.Column(db.Boolean, default=False, nullable=False)
+
+
 class Webhook(db.Model):
     __tablename__ = "webhooks"
     id = db.Column(db.Integer, primary_key=True)

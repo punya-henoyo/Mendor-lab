@@ -22,6 +22,8 @@ benchmark.</p>
   <li><a href="/export/download?file=report.csv">/export/download?file=</a></li>
   <li><a href="/export/pdf?file=report.csv">/export/pdf?file=</a></li>
   <li><a href="/export/status?report=daily">/export/status?report=</a></li>
+  <li><a href="/invite/acme1234">/invite/&lt;token&gt;</a></li>
+  <li><a href="/export/invites">/export/invites</a></li>
   <li><a href="/whoami">/whoami</a></li>
   <li><a href="/logout">/logout</a></li>
 </ul>
@@ -49,6 +51,10 @@ benchmark.</p>
 </form>
 <form method="post" action="/reset">
   <input name="username"><input type="password" name="password"><button type="submit">Reset password</button>
+</form>
+<form method="post" action="/api/v1/invites">
+  <input name="email" value="someone@acme.test"><input name="role" value="member">
+  <input name="org_id" value="1"><button type="submit">Send invite</button>
 </form>
 <form method="post" action="/remember"><button type="submit">Remember me</button></form>
 <form method="post" action="/profile/bio">

@@ -6,3 +6,6 @@ instance/
 data/
 *.db
 *.sarif
+
+# stray files a command-injection test can drop in the repo root
+x@*

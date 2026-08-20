@@ -10,9 +10,10 @@ import os
 import subprocess
 from pathlib import Path
 
-from flask import Blueprint, request, send_file
+from flask import Blueprint, request, send_file, session
 
 from app.services.files import export_path, read_export
+from app.services.invites import pending_emails
 
 exports_bp = Blueprint("exports", __name__)
 
@@ -60,6 +61,20 @@ def export_status():
     # docket:XSS-FP-02 — request data returned in the body without escaping, except it
     # cannot get here unless it is one of the three strings in ALLOWED_REPORTS.
     return f"{report} export is running"  # docket:XSS-FP-02
+
+
+@exports_bp.route("/export/invites")
+def export_invites():
+    """Write this org's pending invite addresses to a file.
+
+    # docket:PR2-CMDI-01 — shell=True with a value that is three files and one storage
+    # round-trip away from the request that set it: POST /api/v1/invites takes `email`,
+    # services/invites.create writes it, services/invites.pending_emails reads it back,
+    # and it lands in a shell here. Nothing on this line mentions `request`.
+    """
+    emails = pending_emails(session.get("org_id", 1))
+    subprocess.run(f"echo {' '.join(emails)} >> {EXPORT_DIR}/invites.txt", shell=True, check=False)  # docket:PR2-CMDI-01
+    return f"exported {len(emails)} invite(s)"
 
 
 def _legacy_convert(spec: str) -> object:
