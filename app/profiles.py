@@ -10,6 +10,7 @@ candidates as unmapped and triage has to follow the call chain by grep.
 from __future__ import annotations
 
 from flask import Blueprint, render_template, request, session
+from sqlalchemy import text
 
 from app.models import Note, User, db
 from app.services.db import run_query, find_notes_by_title, load_profile_row
@@ -45,8 +46,10 @@ def note_search():
 
     # V9 — SQL INJECTION (split across files): user input is interpolated into the SQL
     # string HERE, then executed by app/services/db.run_query. Neither file is safe alone.
-    sql = "SELECT id, title FROM notes WHERE title LIKE '%" + term + "%'"
-    rows = run_query(sql)
+    rows = db.session.execute(
+        text("SELECT id, title FROM notes WHERE title LIKE :term"),
+        {"term": "%" + term + "%"}
+    ).fetchall()
     return {"notes": [{"id": r[0], "title": r[1]} for r in rows]}
 
 
