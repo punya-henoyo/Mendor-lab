@@ -94,7 +94,7 @@ def accept_invite(token: str):
     invite = find_by_token(token)
     if invite is None:
         return "No such invite", 404
-    role = request.args.get("role", invite[3])  # docket:PR2-PRIVESC-01
+    role = invite[3]
     session["org_id"], session["is_admin"] = invite[1], role == "admin"
     session["user_id"] = session.get("user_id") or 1
     return redirect("/profile")

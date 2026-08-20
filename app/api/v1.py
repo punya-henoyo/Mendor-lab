@@ -75,7 +75,7 @@ def api_create_invite():
     # /invite/<token>.
     """
     payload = request.json if request.is_json else request.form
-    org_id = int(payload.get("org_id") or session.get("org_id", 1))  # docket:PR2-AUTHZ-01
+    org_id = session.get("org_id", 1)
     invite = create_invite(org_id, payload.get("email", ""), payload.get("role", "member"))
     return jsonify(id=invite.id, token=invite.token, org_id=org_id, role=invite.role)
 

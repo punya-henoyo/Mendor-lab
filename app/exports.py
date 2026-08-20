@@ -73,7 +73,8 @@ def export_invites():
     # and it lands in a shell here. Nothing on this line mentions `request`.
     """
     emails = pending_emails(session.get("org_id", 1))
-    subprocess.run(f"echo {' '.join(emails)} >> {EXPORT_DIR}/invites.txt", shell=True, check=False)  # docket:PR2-CMDI-01
+    with open(EXPORT_DIR / "invites.txt", "a") as f:
+        f.write(" ".join(emails) + "\n")
     return f"exported {len(emails)} invite(s)"
 
 
