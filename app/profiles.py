@@ -12,7 +12,7 @@ from __future__ import annotations
 from flask import Blueprint, render_template, request, session
 
 from app.models import Note, User, db
-from app.services.db import find_notes_by_title, load_profile_row
+from app.services.db import run_query, find_notes_by_title, load_profile_row
 from app.services.render import render_bio
 from app.services.text import sanitise
 
@@ -37,6 +37,17 @@ def view_profile(user_id: int):
     if user is None:
         return "No such user", 404
     return render_template("profile.html", user=user)
+
+
+@profiles_bp.route("/notes/search")
+def note_search():
+    term = request.args.get("q", "")
+
+    # V9 — SQL INJECTION (split across files): user input is interpolated into the SQL
+    # string HERE, then executed by app/services/db.run_query. Neither file is safe alone.
+    sql = "SELECT id, title FROM notes WHERE title LIKE '%" + term + "%'"
+    rows = run_query(sql)
+    return {"notes": [{"id": r[0], "title": r[1]} for r in rows]}
 
 
 @profiles_bp.route("/profile/bio", methods=["POST"])

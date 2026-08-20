@@ -54,3 +54,13 @@ def notes_for_org(org_id: int) -> list:
     """The parameterised way, for contrast. Nothing should flag this."""
     return db.session.execute(text("SELECT id, title FROM notes WHERE org_id = :org"),
                                {"org": org_id}).fetchall()
+
+
+def run_query(sql: str):
+    """Execute a caller-supplied SELECT and return all rows.
+
+    # docket:MULTIFILE-SQLI — the caller assembles the SQL string (app/profiles.py,
+    # note_search) and this runs it verbatim. Fixing it safely needs BOTH files:
+    # the caller must stop interpolating user input, and this must accept bound params.
+    """
+    return db.session.execute(text(sql)).fetchall()
