@@ -45,11 +45,17 @@ def create_app() -> Flask:
     from app.exports import exports_bp
     from app.profiles import profiles_bp
     from app.search import search_bp
+    from app.billing import billing_bp
+    from app.coupons import coupons_bp
+    from app.tickets import tickets_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(profiles_bp)
     app.register_blueprint(search_bp)
     app.register_blueprint(exports_bp)
+    app.register_blueprint(billing_bp)
+    app.register_blueprint(coupons_bp)
+    app.register_blueprint(tickets_bp)
     # Tier C: the file writes only the rule; the served path carries the prefix too.
     app.register_blueprint(admin_bp, url_prefix="/admin")
     # Tier C, the nastier half: this blueprint's rules COLLIDE with real top-level routes.
