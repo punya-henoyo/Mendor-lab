@@ -18,7 +18,8 @@ def list_orders():
     status = request.args.get("status", "open")
     # SQL INJECTION: request data f-string'd straight into the statement.
     rows = db.session.execute(
-        text(f"SELECT id, total FROM orders "
-             f"WHERE org_id = {session.get('org_id', 1)} AND status = '{status}'")
+        text("SELECT id, total FROM orders "
+             "WHERE org_id = :org_id AND status = :status"),
+        {"org_id": session.get("org_id", 1), "status": status},
     ).fetchall()
     return {"orders": [{"id": r[0], "total": r[1]} for r in rows]}
